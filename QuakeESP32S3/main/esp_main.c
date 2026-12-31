@@ -15,6 +15,7 @@
  *  of the License, or (at your option) any later version.
  */
 #include <stdio.h>
+#include <string.h>
 #include <stdarg.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -198,12 +199,43 @@ static void gameTask(void *arg)
     }
 }
 
-// Dual-boot integration: when this firmware was launched from an OTA slot by a
-// host operating system (GuitionOS), immediately point the bootloader back at
-// the other OTA slot. Quitting (Host_Quit_f -> NVIC_SystemReset), the reset
-// button, a power cycle or a crash then all return to the host OS — there is
-// no way to get stuck inside the game. When flashed as a standalone factory
-// image nothing happens and the device keeps booting the game.
+// Dual-boot integration: when booted from an OTA slot (in the GuitionOS
+// partition table the game lives in the dedicated "game" partition, subtype
+// ota_2), immediately point the bootloader back at the host OS.  Quitting
+// (Host_Quit_f -> NVIC_SystemReset), the reset button, a power cycle or a
+// crash then all return to the OS — there is no way to get stuck inside the
+// game.  Factory/standalone images return early and keep booting the game.
+//
+// Target selection: the OS only ever lives in ota_0/ota_1.  Both can hold a
+// valid image after a firmware OTA (current + rollback copy), so pick the one
+// with the newest esp_app_desc compile timestamp — the current OS in every
+// realistic interleaving.  The worst-case failure (a deliberately downgraded
+// OS) merely boots the other valid OS copy, never a bootloop: the candidates
+// are validated images and esp_ota_set_boot_partition() re-validates before
+// writing otadata.
+static uint32_t compileKey(const char *date, const char *time_str)
+{
+    // date is always "Mmm dd yyyy" (day possibly space-padded), time "hh:mm:ss".
+    // Packed sortable key: (year-2000)<<25 | mon<<21 | day<<16 | hh<<11 | mm<<5 | ss/2.
+    static const char *months = "JanFebMarAprMayJunJulAugSepOctNovDec";
+    int mon = 0;
+    for (int i = 0; i < 12; i++) {
+        if (strncmp(date, months + i * 3, 3) == 0) {
+            mon = i + 1;
+            break;
+        }
+    }
+    int day = atoi(date + 4);
+    int year = strlen(date) >= 4 ? atoi(date + strlen(date) - 4) : 0;
+    int hh = 0, mm = 0, ss = 0;
+    sscanf(time_str, "%d:%d:%d", &hh, &mm, &ss);
+    if (year < 2000 || mon == 0) {
+        return 0;
+    }
+    return ((uint32_t)(year - 2000) << 25) | ((uint32_t)mon << 21) | ((uint32_t)day << 16)
+         | ((uint32_t)hh << 11) | ((uint32_t)mm << 5) | ((uint32_t)ss >> 1);
+}
+
 static void dualBootArmReturn(void)
 {
     const esp_partition_t *running = esp_ota_get_running_partition();
@@ -213,12 +245,27 @@ static void dualBootArmReturn(void)
     {
         return;     // factory image: standalone mode
     }
-    int other = (running->subtype == ESP_PARTITION_SUBTYPE_APP_OTA_0) ? 1 : 0;
-    const esp_partition_t *back = esp_partition_find_first(ESP_PARTITION_TYPE_APP,
-        (esp_partition_subtype_t) (ESP_PARTITION_SUBTYPE_APP_OTA_0 + other), NULL);
-    if (back && esp_ota_set_boot_partition(back) == ESP_OK)
+    const esp_partition_t *best = NULL;
+    uint32_t best_key = 0;
+    for (int i = 0; i < 2; i++) {
+        const esp_partition_t *cand = esp_partition_find_first(ESP_PARTITION_TYPE_APP,
+            (esp_partition_subtype_t)(ESP_PARTITION_SUBTYPE_APP_OTA_0 + i), NULL);
+        if (!cand || cand == running) {
+            continue;
+        }
+        esp_app_desc_t desc;
+        if (esp_ota_get_partition_description(cand, &desc) != ESP_OK) {
+            continue;   // no valid image here at all
+        }
+        uint32_t key = compileKey(desc.date, desc.time);
+        if (!best || key > best_key) {
+            best = cand;
+            best_key = key;
+        }
+    }
+    if (best && esp_ota_set_boot_partition(best) == ESP_OK)
     {
-        ESP_LOGI(TAG, "dual-boot: reset/quit returns to %s", back->label);
+        ESP_LOGI(TAG, "dual-boot: reset/quit returns to %s", best->label);
     }
 }
 
