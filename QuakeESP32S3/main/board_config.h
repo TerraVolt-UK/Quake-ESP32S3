@@ -20,6 +20,7 @@
 #define BOARD_LILYGO_TDECK              2       // LilyGO T-Deck / T-Deck Plus
 #define BOARD_THINKNODE_M9              3       // Elecrow ThinkNode M9
 #define BOARD_XIAO_ESP32S3              4       // Seeed XIAO ESP32S3 + 2.8" ILI9341 module with microSD
+#define BOARD_GUITION_4848              5       // Guition ESP32-S3-4848S040: 480x480 ST7701S RGB panel, GT911 touch
 // Also selectable at build time: idf.py -B build-tdeck -DBOARD=BOARD_LILYGO_TDECK build
 #ifndef BOARD
 #define BOARD                           BOARD_WIO_TRACKER_L2
@@ -28,6 +29,7 @@
 #define DISPLAY_CONTROLLER_ST7789       0       // SPI + D/C pin
 #define DISPLAY_CONTROLLER_ILI9341      1       // SPI + D/C pin
 #define DISPLAY_CONTROLLER_NV3031B      2       // QSPI, no D/C pin
+#define DISPLAY_CONTROLLER_RGB_ST7701   3       // parallel RGB scanout panel (esp_lcd RGB driver), see esp_display_rgb.c
 
 #define SD_MODE_SPI                     0
 #define SD_MODE_SDMMC_1BIT              1
@@ -298,6 +300,118 @@
 #define BUTTON_PIN_WEAPON               -1
 #define BUTTON_PIN_MENU                 0
 
+#elif BOARD == BOARD_GUITION_4848
+// -----------------------------------------------------------------------------
+// Guition ESP32-S3-4848S040: ESP32-S3 (16 MB flash, 8 MB octal PSRAM),
+// 480x480 ST7701S parallel RGB panel, GT911 touch (I2C, no reset/interrupt
+// wiring), microSD on the ST7701 setup pins. No speaker fitted; the NS4168
+// I2S pads are relay outputs on some variants, so audio stays opt-in.
+// See esp_board_guition.c and esp_display_rgb.c.
+// -----------------------------------------------------------------------------
+#define DISPLAY_CONTROLLER              DISPLAY_CONTROLLER_RGB_ST7701
+
+// Panel scanout geometry: the game delivers 320x240 and the RGB backend
+// nearest-neighbor scales it to the full 480x480 (1.5x horizontal, 2x
+// vertical) while copying into the scanout frame buffer.
+#define RGB_PANEL_WIDTH                 480
+#define RGB_PANEL_HEIGHT                480
+#define RGB_PIN_PCLK                    21
+#define RGB_PIN_HSYNC                   16
+#define RGB_PIN_VSYNC                   17
+#define RGB_PIN_DE                      18
+// data lines D0..D15 in bus order (D15 is GPIO0: BOOT cannot be a button)
+#define RGB_PIN_DATA0                   4
+#define RGB_PIN_DATA1                   5
+#define RGB_PIN_DATA2                   6
+#define RGB_PIN_DATA3                   7
+#define RGB_PIN_DATA4                   15
+#define RGB_PIN_DATA5                   8
+#define RGB_PIN_DATA6                   20
+#define RGB_PIN_DATA7                   3
+#define RGB_PIN_DATA8                   46
+#define RGB_PIN_DATA9                   9
+#define RGB_PIN_DATA10                  10
+#define RGB_PIN_DATA11                  11
+#define RGB_PIN_DATA12                  12
+#define RGB_PIN_DATA13                  13
+#define RGB_PIN_DATA14                  14
+#define RGB_PIN_DATA15                  0
+// ST7701 3-wire setup bus (bit-banged once at boot; GPIO47/48 are then
+// handed to the SD card, so the panel must be initialized before the SD).
+#define ST7701_PIN_CS                   39
+#define ST7701_PIN_SCL                  48
+#define ST7701_PIN_SDA                  47
+// timings carried over from the GuitionOS firmware (conservative 10 MHz:
+// faster clocks have triggered the panel-shift failure on some units)
+#define RGB_HSYNC_PULSE                 8
+#define RGB_HSYNC_BACK                  20
+#define RGB_HSYNC_FRONT                 10
+#define RGB_VSYNC_PULSE                 8
+#define RGB_VSYNC_BACK                  10
+#define RGB_VSYNC_FRONT                 10
+#define RGB_PCLK_HZ                     (10 * 1000 * 1000)
+#define RGB_PCLK_NEG                    1
+// bounce buffers in internal SRAM: the documented mitigation for the
+// PSRAM-starvation scanout desync that permanently shifts this panel
+#define RGB_BOUNCE_LINES                20
+
+#define DISPLAY_PIN_BACKLIGHT           38
+#define DISPLAY_BACKLIGHT_ON_LEVEL      1
+
+// microSD: SDMMC 1-bit. CLK/CMD are shared with the ST7701 setup bus above.
+#define SD_MODE                         SD_MODE_SDMMC_1BIT
+#define SD_SDMMC_CLOCK_KHZ              20000
+#define SD_SPI_HOST                     SPI2_HOST   // unused
+#define SD_SPI_CLOCK_KHZ                20000       // unused
+#define SD_PIN_MOSI                     47      // CMD
+#define SD_PIN_MISO                     41      // D0
+#define SD_PIN_SCLK                     48      // CLK
+#define SD_PIN_CS                       42      // only used in SPI fallback mode
+#define SD_PIN_D1                       -1
+#define SD_PIN_D2                       -1
+#define SD_PIN_D3                       -1
+
+// no speaker fitted. The NS4168 I2S amplifier pads (BCLK 1, WS 2, DOUT 40)
+// are relay outputs on some enclosed variants: opt-in only, wire and set
+// AUDIO_OUTPUT_I2S at your own risk.
+#define AUDIO_OUTPUT                    AUDIO_OUTPUT_NONE
+#define AUDIO_PIN_MCLK                  -1
+#define AUDIO_PIN_BCLK                  1
+#define AUDIO_PIN_WS                    2
+#define AUDIO_PIN_DOUT                  40
+#define AUDIO_PDM_PIN_CLK               -1
+
+#define BOARD_I2C_SDA                   19
+#define BOARD_I2C_SCL                   45
+
+// GT911 touch controller (I2C, address 0x5D, reset/interrupt unwired).
+// Native coordinates already match the panel orientation; the board file
+// scales 480x480 touch space into the 320x240 game space.
+#define TOUCH_NATIVE_WIDTH              480
+#define TOUCH_NATIVE_HEIGHT             480
+#define TOUCH_SWAP_XY                   0
+#define TOUCH_INVERT_X                  0
+#define TOUCH_INVERT_Y                  0
+#define TOUCH_DEBUG                     0
+
+// No buttons usable in game: GPIO0 is display DATA15. Menu is on the touch
+// overlay; a Bluetooth LE gamepad/keyboard is the physical-input upgrade.
+#define BUTTON_PIN_UP                   -1
+#define BUTTON_PIN_DOWN                 -1
+#define BUTTON_PIN_LEFT                 -1
+#define BUTTON_PIN_RIGHT                -1
+#define BUTTON_PIN_FIRE                 -1
+#define BUTTON_PIN_JUMP                 -1
+#define BUTTON_PIN_WEAPON               -1
+#define BUTTON_PIN_MENU                 -1
+
+// Bluetooth disabled in sdkconfig.defaults.guition for the first bring-up
+// (the bundled esp_hid needs a newer NimBLE than this IDF tree ships).
+#define BLE_HID_ENABLED                 0
+
+// the scanout frame buffer needs PSRAM that the pak cache must not claim
+#define EXT_CACHE_PSRAM_RESERVE         (1536 * 1024)
+
 #else
 // -----------------------------------------------------------------------------
 // Generic board: 320x240 SPI panel (ST7789 or ILI9341), driven in landscape mode.
@@ -363,7 +477,9 @@
 
 // Bluetooth LE HID host (keyboards, gamepads). ESP32-S3 only supports BLE:
 // Bluetooth Classic-only devices cannot be used.
+#ifndef BLE_HID_ENABLED
 #define BLE_HID_ENABLED                 1
+#endif
 #define BLE_HID_DEBUG                   0       // 1: log every nearby advertiser while scanning
 
 // Stretch Quake's 320x200 to the full 320x240 panel (4:3, as on the original
@@ -376,6 +492,8 @@
 // Memory
 #define INTERNAL_FLASH_CACHE_SIZE       (1024 * 1024)       // PSRAM area emulating the MG24 internal flash (skin/model cache)
 #define EXT_CACHE_BLOCK_SIZE            8192                // PAK read granularity from SD (power of 2)
+#ifndef EXT_CACHE_PSRAM_RESERVE
 #define EXT_CACHE_PSRAM_RESERVE         (512 * 1024)        // PSRAM left free for other uses
+#endif
 
 #endif // BOARD_CONFIG_H

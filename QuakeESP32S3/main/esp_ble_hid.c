@@ -18,6 +18,9 @@
 #include "freertos/semphr.h"
 #include "freertos/idf_additions.h"
 #include "esp_log.h"
+#include "esp_input.h"
+#include "board_config.h"
+#if BLE_HID_ENABLED
 #include "nvs_flash.h"
 #include "esp_bt.h"
 #include "esp_hidh.h"
@@ -28,9 +31,9 @@
 #include "host/util/util.h"
 #include "nimble/nimble_port.h"
 #include "nimble/nimble_port_freertos.h"
-#include "esp_input.h"
-#include "board_config.h"
+#endif
 
+#if BLE_HID_ENABLED
 #define HID_SERVICE_UUID            0x1812
 #define SCAN_TIME_MS                4000
 #define RECONNECT_DELAY_MS          1000
@@ -315,6 +318,8 @@ static void bleHidTask(void *arg)
         vTaskDelay(pdMS_TO_TICKS(RECONNECT_DELAY_MS));
     }
 }
+
+#endif
 
 void bleHidInit(void)
 {

@@ -21,6 +21,8 @@ idf_component_register(
         esp_board_tdeck.c
         esp_board_m9.c
         esp_board_xiao.c
+        esp_board_guition.c
+        esp_display_rgb.c
         esp_parallel.c
         esp_printf.c
     INCLUDE_DIRS
@@ -37,7 +39,9 @@ idf_component_register(
         esp_driver_sdspi
         sdmmc
         fatfs
+        esp_lcd
         esp_partition
+        app_update
         esp_psram
         esp_timer
         nvs_flash

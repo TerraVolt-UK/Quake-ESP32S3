@@ -75,6 +75,33 @@ Same as for the L2, with the M9 build (`idf.py -B build-m9 -DBOARD=BOARD_THINKNO
 The M9 USB port is a CH340 USB-serial bridge: flashing resets the board into download mode by
 itself (use `-b 460800`: faster baud rates may fail), and the serial console is on it at 115200.
 
+## Quick start (Guition ESP32-S3-4848S040)
+
+The square 480x480 ST7701S panel of the Guition board is driven by the RGB peripheral scanning
+a frame buffer in PSRAM: there is no SPI push bottleneck, and the 320x240 game image is
+nearest-neighbor scaled to the full 480x480 (1.5x horizontally, 2x vertically) on the fly.
+Same as for the L2 otherwise, with the guition build
+(`idf.py -B build-guition -DBOARD=BOARD_GUITION_4848 build`). The board has no buttons usable
+in game (GPIO0 is display data) and no speaker fitted: play with the multi-touch overlay
+controls; a Bluetooth LE gamepad works once Bluetooth is re-enabled (it is disabled in
+`sdkconfig.defaults.guition` for now, see below). The NS4168 I2S amplifier pads exist but are
+relay outputs on some enclosed variants: wire at your own risk and set `AUDIO_OUTPUT_I2S` in
+`board_config.h`.
+
+Port notes:
+
+- The ST7701 setup bus shares GPIO47/48 with the SD card clock/command lines: the panel is
+  initialized first, then the SD driver claims the pins (same arrangement as the GuitionOS
+  firmware).
+- The scanout uses a PSRAM frame buffer plus internal-SRAM bounce buffers and
+  `CONFIG_LCD_RGB_RESTART_IN_VSYNC`: the documented mitigation for the scanout desync that can
+  permanently shift this panel when PSRAM bandwidth stalls.
+- The GT911 touch controller is the same part the L2 uses, but here its coordinates span the
+  480x480 panel and are scaled into the 320x240 game space in `esp_board_guition.c`.
+- The merged image (`dist/QuakeESP32S3-guition-4848.bin`) is a standalone factory firmware:
+  flashing it replaces the installed firmware until you flash back. Dual-boot packaging that
+  keeps GuitionOS installed alongside is planned integration work, not part of this port.
+
 ## Quick start (XIAO ESP32S3 + ILI9341 module)
 
 Wire the module as below, then do as for the L2 with the XIAO build

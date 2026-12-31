@@ -25,6 +25,7 @@
 #include "esp_heap_caps.h"
 #include "esp_psram.h"
 #include "esp_vfs_fat.h"
+#include "esp_ota_ops.h"
 #include "sdmmc_cmd.h"
 #include "driver/sdmmc_host.h"
 #include "driver/sdspi_host.h"
@@ -197,8 +198,33 @@ static void gameTask(void *arg)
     }
 }
 
+// Dual-boot integration: when this firmware was launched from an OTA slot by a
+// host operating system (GuitionOS), immediately point the bootloader back at
+// the other OTA slot. Quitting (Host_Quit_f -> NVIC_SystemReset), the reset
+// button, a power cycle or a crash then all return to the host OS — there is
+// no way to get stuck inside the game. When flashed as a standalone factory
+// image nothing happens and the device keeps booting the game.
+static void dualBootArmReturn(void)
+{
+    const esp_partition_t *running = esp_ota_get_running_partition();
+    if (!running || running->type != ESP_PARTITION_TYPE_APP ||
+        running->subtype < ESP_PARTITION_SUBTYPE_APP_OTA_MIN ||
+        running->subtype > ESP_PARTITION_SUBTYPE_APP_OTA_MAX)
+    {
+        return;     // factory image: standalone mode
+    }
+    int other = (running->subtype == ESP_PARTITION_SUBTYPE_APP_OTA_0) ? 1 : 0;
+    const esp_partition_t *back = esp_partition_find_first(ESP_PARTITION_TYPE_APP,
+        (esp_partition_subtype_t) (ESP_PARTITION_SUBTYPE_APP_OTA_0 + other), NULL);
+    if (back && esp_ota_set_boot_partition(back) == ESP_OK)
+    {
+        ESP_LOGI(TAG, "dual-boot: reset/quit returns to %s", back->label);
+    }
+}
+
 void app_main(void)
 {
+    dualBootArmReturn();
 #if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
     // give a USB serial monitor a moment to (re)connect, so the boot log is not lost
     for (int i = 0; i < 20 && !usb_serial_jtag_is_connected(); i++)

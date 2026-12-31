@@ -2,3 +2,10 @@
 *.o
 *.cscope_file_list.DS_Store
 QuakeNRF54/build*/
+
+# ESP-IDF build outputs and merged images
+QuakeESP32S3/build*/
+QuakeESP32S3/dist/
+QuakeESP32S3/sdkconfig
+# converted pak data is a derivative of the game content: never committed
+sdcard/

@@ -20,6 +20,8 @@
 #include "esp_log.h"
 #include "display.h"
 
+#if DISPLAY_CONTROLLER != DISPLAY_CONTROLLER_RGB_ST7701
+
 #define CMD_SWRESET     0x01
 #define CMD_SLPOUT      0x11
 #define CMD_NORON       0x13
@@ -351,3 +353,5 @@ void displayInit(void)
     }
     ready = true;
 }
+
+#endif // DISPLAY_CONTROLLER != DISPLAY_CONTROLLER_RGB_ST7701

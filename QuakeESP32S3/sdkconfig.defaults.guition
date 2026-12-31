@@ -1,0 +1,10 @@
+# Guition ESP32-S3-4848S040 overrides.
+# Bluetooth is disabled for the first bring-up: the bundled esp_hid component
+# needs a newer NimBLE than the IDF 5.5.1 tree ships (ble_svc_*_deinit and
+# report-write callbacks are missing). Re-enable after fixing esp_hid.
+# CONFIG_BT_ENABLED is not set
+# CONFIG_BT_NIMBLE_ENABLED is not set
+
+# Restart the RGB scanout DMA automatically at VSYNC if it desyncs: extra
+# protection against the latching panel-shift failure on this hardware.
+CONFIG_LCD_RGB_RESTART_IN_VSYNC=y

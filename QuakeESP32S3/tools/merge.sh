@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds each board and merges its bootloader, partition table and firmware into one image
 # to flash at 0x0: tools/merge.sh [board...]   (default: all, images in dist/)
-#   boards: l2 tdeck m9 xiao   (build-<board>, configured with idf.py -B build-<board> -DBOARD=...)
+#   boards: l2 tdeck m9 xiao guition   (build-<board>, configured with idf.py -B build-<board> -DBOARD=...)
 cd "$(dirname "$0")/.."
 # ESP-IDF 5.5 from PlatformIO when it is not exported
 if [ -z "$IDF_PATH" ]; then
@@ -10,12 +10,14 @@ if [ -z "$IDF_PATH" ]; then
     export PATH="$HOME/.platformio/tools/toolchain-xtensa-esp-elf/bin:$HOME/.platformio/tools/tool-cmake/bin:$HOME/.platformio/tools/tool-ninja:$IDF_PYTHON_ENV_PATH/bin:$IDF_PATH/tools:$PATH"
 fi
 mkdir -p dist
-for board in ${@:-l2 tdeck m9 xiao}; do
+for board in ${@:-l2 tdeck m9 xiao guition}; do
     case $board in
         l2)    name=wio-tracker-l2 ;;
         tdeck) name=t-deck ;;
         m9)    name=thinknode-m9 ;;
         xiao)  name=xiao-esp32s3 ;;
+        guition) name=guition-4848 ;;
+        guition-4848) name=guition-4848 ;;
         *)     echo "unknown board: $board"; exit 1 ;;
     esac
     b=build-$board
